@@ -2,20 +2,21 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.net.UnknownHostException;
+import java.net.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
 public class InstantMessenger {
 
   private static List<String> userList = new ArrayList<>();
+  private static int userPortNumber;
+
   public static void main(String[] args) {
     if (args.length != 3) {
       System.out.println("Invalid number of arguments.");
-      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>");
+      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>\n");
       return;
     }
 
@@ -25,26 +26,74 @@ public class InstantMessenger {
 
     if (!mode.equals("send") && !mode.equals("listen")) {
       System.out.println("Invalid mode. Use 'send' or 'listen'.");
-      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>");
+      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>\n");
       return;
     }
 
     // Check if the username is valid
     if (!isValidUsername(username)) {
       System.out.println("Invalid username. Username cannot include spaces, colons (:) or at signs (@).");
-      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>");
+      System.out.println("Usage: java InstantMessenger <username> <serverURL> <mode>\n");
       return;
     }
 
     if (mode.equals("listen")) {
-      sendRegistrationRequest(username, serverURL);
+      startListenMode(username, serverURL);
     } else {
       startSendMode(username, serverURL);
     }
   }
 
+  private static void startListenMode(String username, String serverURL) {
+    try {
+      // Register the user
+      String response = sendRegistrationRequest(username, serverURL);
+
+      if (response != null && response.startsWith("HTTP/1.1 200 OK")) {
+        System.out.println("Registration successful.");
+        System.out.println("Welcome, " + username + "!\n");
+      } else {
+        System.out.println("Registration failed with response: " + response + "\n");
+        return;
+      }
+
+      // Enter an infinite loop to listen to incoming messages
+      try (DatagramSocket socket = new DatagramSocket(userPortNumber)) {
+        while (true) {
+          System.out.println("Entered while loop.");
+          listenForMessages(socket);
+          System.out.println("Performed listenForMessages().");
+        }
+      } catch (Exception e) {
+        e.printStackTrace();
+      }
+    } catch (Exception e) {
+      e.printStackTrace();
+    }
+  }
+
+  private static void listenForMessages(DatagramSocket socket) throws IOException {
+
+    byte[] buffer = new byte[1024];
+
+    System.out.println("Listening to port: " + userPortNumber);
+
+    DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
+    System.out.println("DatagramPacket is created.");
+    socket.receive(packet);
+    System.out.println("Received packet.");
+
+    System.out.println("Received packet: " + Arrays.toString(packet.getData()));
+
+    String message = new String(packet.getData(), 0, packet.getLength());
+
+    // Print the received message in the format <username>: <message>
+    System.out.println(message);
+
+  }
+
   // Send a registration request to the server
-  private static void sendRegistrationRequest(String username, String serverURL) {
+  private static String sendRegistrationRequest(String username, String serverURL) {
     try (Socket socket = new Socket(serverURL, 80);
          OutputStream out = socket.getOutputStream();
          BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()))) {
@@ -58,17 +107,15 @@ public class InstantMessenger {
       out.write(request.getBytes());
       out.flush();
 
-      String response = in.readLine();
-      if (response != null && response.startsWith("HTTP/1.1 200 OK")) {
-        System.out.println("Registration successful.");
-      } else {
-        System.out.println("Registration failed with response: " + response);
-      }
+      // Return the response
+      return in.readLine();
+
     } catch (UnknownHostException e) {
-      System.err.println("Host not found: " + serverURL);
+      System.err.println("Host not found: " + serverURL + "\n");
     } catch (IOException e) {
       System.err.println("IO Error: " + e.getMessage());
     }
+    return "Error: Exception occurred.";
   }
 
   private static void startSendMode(String username, String serverURL) {
@@ -77,17 +124,22 @@ public class InstantMessenger {
       Scanner scanner = new Scanner(System.in);
 
       while (true) {
-        System.out.print("Enter a command (list/exit): ");
+        System.out.print("Enter a command (list/unicast/exit): ");
         String command = scanner.nextLine();
 
         if (command.equals("list")) {
           retrieveUserList(serverURL);
           printUserList();
-        } else if (command.equals("exit")) {
-          System.out.println("Goodbye!");
+        }
+        else if (command.startsWith("unicast")) {
+          unicastMessage(username, command);
+        }
+        else if (command.equals("exit")) {
+          System.out.println("Goodbye!\n");
           break;
-        } else {
-          System.out.println("Unknown command. Please enter 'list' or 'exit'.");
+        }
+        else {
+          System.out.println("Unknown command. Please enter 'list' or 'exit'.\n");
         }
       }
     } catch (Exception e) {
@@ -122,10 +174,8 @@ public class InstantMessenger {
           System.out.println("Received line: " + line); // Add this line for debugging
           userList.add(line);
         }
-        System.out.println("Finished while loop.");
-
       } else {
-        System.out.println("User list retrieval failed with response: " + response);
+        System.out.println("User list retrieval failed with response: " + response + "\n");
       }
     } catch (UnknownHostException e) {
       System.err.println("Host not found: " + serverURL);
@@ -145,6 +195,70 @@ public class InstantMessenger {
     }
   }
 
+  private static void unicastMessage(String senderUsername, String command) {
+    // Parse the unicast command to extract the recipient username and message
+    String[] parts = command.split(" ");
+    if (parts.length >= 3) {
+      String recipientUsername = parts[1];
+      String message = command.substring(command.indexOf('"') + 1, command.lastIndexOf('"'));
+
+      // Send the message using UDP
+      sendUDPMessage(senderUsername, recipientUsername, message);
+
+    } else {
+      System.out.println("Invalid unicast command format. Use 'unicast <username> \"<message>\"'.");
+    }
+  }
+
+  private static void sendUDPMessage(String senderUsername, String recipientUsername, String message) {
+    try (DatagramSocket socket = new DatagramSocket()) {
+      // Find the recipient entry in the user list and extract address and port
+      String recipientAddress = null;
+      int recipientPort = 0;
+
+      for (String user : userList) {
+        if (user.startsWith(recipientUsername + "@")) {
+          // Parse the recipient entry to get address and port
+          String[] parts = user.split("@");
+          if (parts.length >= 2) {
+            String[] addressPort = parts[1].split(":");
+            if (addressPort.length >= 2) {
+              recipientAddress = addressPort[0];
+              recipientPort = Integer.parseInt(addressPort[1]);
+              break;
+            }
+          }
+        }
+      }
+
+      if (recipientAddress != null && recipientPort != 0) {
+        // Prepare the message data
+        String fullMessage = senderUsername + ": " + message;
+        byte[] data = fullMessage.getBytes();
+        InetAddress address = InetAddress.getLocalHost();
+
+        // Create a UDP packet and send it
+        try {
+          DatagramPacket packet = new DatagramPacket(data, data.length, address, recipientPort);
+          System.out.println("Sending message to ip address: " + address);
+          System.out.println("Sending message to port: " + recipientPort);
+          socket.send(packet);
+          System.out.println("Message sent to " + recipientUsername);
+          System.out.println("Sent packet data:\n" + Arrays.toString(packet.getData()));
+          System.out.println("Sent packet port:\n" + packet.getPort());
+          System.out.println("Sent packet address:\n" + packet.getAddress());
+          System.out.println("Sent packet socket address:\n" + packet.getSocketAddress());
+        } catch(IllegalArgumentException e) {
+          System.err.println("Illegal Argument: " + e.getMessage());
+        }
+      } else {
+        System.out.println("User " + recipientUsername + " is not found");
+      }
+    } catch (Exception e) {
+      e.printStackTrace();
+    }
+  }
+
   private static boolean isValidUsername(String username) {
     return !username.contains(" ") && !username.contains(":") && !username.contains("@");
   }
@@ -159,9 +273,9 @@ public class InstantMessenger {
   public static String getLocalPort() {
     try {
       ServerSocket serverSocket = new ServerSocket(0);
-      int port = serverSocket.getLocalPort();
+      userPortNumber = serverSocket.getLocalPort();
       serverSocket.close();
-      return Integer.toString(port);
+      return Integer.toString(userPortNumber);
     } catch (IOException e) {
       // Handle the exception or provide a default port
       return "12345"; // Default port if the assignment fails
