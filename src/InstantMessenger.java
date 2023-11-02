@@ -43,6 +43,53 @@ public class InstantMessenger {
     }
   }
 
+  private static void startSendMode(String username, String serverURL) {
+    try {
+      // Check whether a user with <username> exists in the server
+      retrieveUserList(serverURL);
+      for (String user : userList) {
+        String recipientUsername = user.split("@")[0];
+        if (recipientUsername.equals(username)) {
+          System.out.println("Error: The username '" + username + "' already exists in the server.");
+          return;
+        }
+      }
+
+      System.out.println("Welcome, " + username + "!");
+      Scanner scanner = new Scanner(System.in);
+
+      while (true) {
+        System.out.print("Enter a command (list/unicast/broadcast/multicast/exit): ");
+        String command = scanner.nextLine();
+
+        if (command.equals("list")) {
+          printUserList();
+        }
+        else if (command.startsWith("unicast")) {
+          retrieveUserList(serverURL);
+          unicastMessage(username, command);
+        }
+        else if (command.startsWith("broadcast")) {
+          retrieveUserList(serverURL);
+          broadcastMessage(username, command);
+        }
+        else if (command.startsWith("multicast")) {
+          retrieveUserList(serverURL);
+          multicastMessage(username, command);
+        }
+        else if (command.equals("exit")) {
+          System.out.println("Goodbye!\n");
+          break;
+        }
+        else {
+          System.out.println("Unknown command. Please enter 'list', 'unicast', 'broadcast', 'multicast' or 'exit'.\n");
+        }
+      }
+    } catch (Exception e) {
+      e.printStackTrace();
+    }
+  }
+
   private static void startListenMode(String username, String serverURL) {
     try {
       // Register the user
@@ -107,44 +154,6 @@ public class InstantMessenger {
       System.err.println("IO Error: " + e.getMessage());
     }
     return "Error: Exception occurred.";
-  }
-
-  private static void startSendMode(String username, String serverURL) {
-    try {
-      System.out.println("Welcome, " + username + "!");
-      Scanner scanner = new Scanner(System.in);
-
-      while (true) {
-        System.out.print("Enter a command (list/unicast/broadcast/multicast/exit): ");
-        String command = scanner.nextLine();
-
-        if (command.equals("list")) {
-          retrieveUserList(serverURL);
-          printUserList();
-        }
-        else if (command.startsWith("unicast")) {
-          retrieveUserList(serverURL);
-          unicastMessage(username, command);
-        }
-        else if (command.startsWith("broadcast")) {
-          retrieveUserList(serverURL);
-          broadcastMessage(username, command);
-        }
-        else if (command.startsWith("multicast")) {
-          retrieveUserList(serverURL);
-          multicastMessage(username, command);
-        }
-        else if (command.equals("exit")) {
-          System.out.println("Goodbye!\n");
-          break;
-        }
-        else {
-          System.out.println("Unknown command. Please enter 'list', 'unicast', 'broadcast', 'multicast' or 'exit'.\n");
-        }
-      }
-    } catch (Exception e) {
-      e.printStackTrace();
-    }
   }
 
   // Retrieve and print the list of registered users
@@ -213,6 +222,12 @@ public class InstantMessenger {
   }
 
   private static void broadcastMessage(String senderUsername, String command) {
+    // Check if the command starts with "broadcast" and contains the expected format
+    if (!isValidBroadcastCommand(command)) {
+      System.out.println("Invalid broadcast command format. Usage: broadcast “<message>”");
+      return;
+    }
+
     String message = command.substring(command.indexOf('"') + 1, command.lastIndexOf('"'));
 
     for (String user : userList) {
@@ -224,8 +239,15 @@ public class InstantMessenger {
   }
 
   private static void multicastMessage(String senderUsername, String command) {
+    // Check if the command starts with "multicast" and contains the expected format
+    if (!isValidMulticastCommand(command)) {
+      System.out.println("Invalid multicast command format. Usage: multicast [<username1>, <username2>, …, <usernameN>] “<message>”");
+      return;
+    }
+
     String message = command.substring(command.indexOf('"') + 1, command.lastIndexOf('"'));
     String recipientsPart = command.substring(command.indexOf('[') + 1, command.lastIndexOf(']'));
+
     String[] recipients = recipientsPart.split(",");
 
     for (String recipient : recipients) {
@@ -283,13 +305,21 @@ public class InstantMessenger {
     return !username.contains(" ") && !username.contains(":") && !username.contains("@");
   }
 
-  // Implement your method to get the local IP address
+  // Function to check if the command has the expected broadcast format
+  private static boolean isValidBroadcastCommand(String command) {
+    return command.matches("^broadcast [“\"].*[”\"]$");
+  }
+
+  // Function to check if the command has the expected multicast format
+  private static boolean isValidMulticastCommand(String command) {
+    return command.matches("^multicast \\[.*\\] \".*\"$");
+  }
+
+  // This can be changed to any local IP address.
   private static String getLocalIP() {
-    // Replace with your implementation
     return "192.168.1.1";
   }
 
-  // Implement your method to get the local port number
   public static String getLocalPort() {
     try {
       ServerSocket serverSocket = new ServerSocket(0);
