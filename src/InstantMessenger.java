@@ -4,7 +4,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.*;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
@@ -129,6 +128,9 @@ public class InstantMessenger {
         else if (command.startsWith("broadcast")) {
           broadcastMessage(username, command);
         }
+        else if (command.startsWith("multicast")) {
+          multicastMessage(username, command);
+        }
         else if (command.equals("exit")) {
           System.out.println("Goodbye!\n");
           break;
@@ -212,6 +214,19 @@ public class InstantMessenger {
       String recipientUsername = user.split("@")[0];
       if (!recipientUsername.equals(senderUsername)) {
         sendUDPMessage(senderUsername, recipientUsername, message);
+      }
+    }
+  }
+
+  private static void multicastMessage(String senderUsername, String command) {
+    String message = command.substring(command.indexOf('"') + 1, command.lastIndexOf('"'));
+    String recipientsPart = command.substring(command.indexOf('[') + 1, command.lastIndexOf(']'));
+    String[] recipients = recipientsPart.split(",");
+
+    for (String recipient : recipients) {
+      recipient = recipient.trim();
+      if (!recipient.isEmpty()) {
+        sendUDPMessage(senderUsername, recipient, message);
       }
     }
   }
