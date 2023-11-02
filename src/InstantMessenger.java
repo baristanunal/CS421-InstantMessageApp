@@ -115,7 +115,7 @@ public class InstantMessenger {
       Scanner scanner = new Scanner(System.in);
 
       while (true) {
-        System.out.print("Enter a command (list/unicast/broadcast/exit): ");
+        System.out.print("Enter a command (list/unicast/broadcast/multicast/exit): ");
         String command = scanner.nextLine();
 
         if (command.equals("list")) {
@@ -123,12 +123,15 @@ public class InstantMessenger {
           printUserList();
         }
         else if (command.startsWith("unicast")) {
+          retrieveUserList(serverURL);
           unicastMessage(username, command);
         }
         else if (command.startsWith("broadcast")) {
+          retrieveUserList(serverURL);
           broadcastMessage(username, command);
         }
         else if (command.startsWith("multicast")) {
+          retrieveUserList(serverURL);
           multicastMessage(username, command);
         }
         else if (command.equals("exit")) {
@@ -168,7 +171,6 @@ public class InstantMessenger {
           }
         }
         while ((line = in.readLine()) != null) {  // process the user list
-          System.out.println("Received line: " + line); // Add this line for debugging
           userList.add(line);
         }
       } else {
