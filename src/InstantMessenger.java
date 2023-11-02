@@ -60,9 +60,7 @@ public class InstantMessenger {
       // Enter an infinite loop to listen to incoming messages
       try (DatagramSocket socket = new DatagramSocket(userPortNumber)) {
         while (true) {
-          System.out.println("Entered while loop.");
           listenForMessages(socket);
-          System.out.println("Performed listenForMessages().");
         }
       } catch (Exception e) {
         e.printStackTrace();
@@ -76,14 +74,8 @@ public class InstantMessenger {
 
     byte[] buffer = new byte[1024];
 
-    System.out.println("Listening to port: " + userPortNumber);
-
     DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-    System.out.println("DatagramPacket is created.");
     socket.receive(packet);
-    System.out.println("Received packet.");
-
-    System.out.println("Received packet: " + Arrays.toString(packet.getData()));
 
     String message = new String(packet.getData(), 0, packet.getLength());
 
@@ -124,7 +116,7 @@ public class InstantMessenger {
       Scanner scanner = new Scanner(System.in);
 
       while (true) {
-        System.out.print("Enter a command (list/unicast/exit): ");
+        System.out.print("Enter a command (list/unicast/broadcast/exit): ");
         String command = scanner.nextLine();
 
         if (command.equals("list")) {
@@ -134,12 +126,15 @@ public class InstantMessenger {
         else if (command.startsWith("unicast")) {
           unicastMessage(username, command);
         }
+        else if (command.startsWith("broadcast")) {
+          broadcastMessage(username, command);
+        }
         else if (command.equals("exit")) {
           System.out.println("Goodbye!\n");
           break;
         }
         else {
-          System.out.println("Unknown command. Please enter 'list' or 'exit'.\n");
+          System.out.println("Unknown command. Please enter 'list', 'unicast', 'broadcast', 'multicast' or 'exit'.\n");
         }
       }
     } catch (Exception e) {
@@ -210,6 +205,17 @@ public class InstantMessenger {
     }
   }
 
+  private static void broadcastMessage(String senderUsername, String command) {
+    String message = command.substring(command.indexOf('"') + 1, command.lastIndexOf('"'));
+
+    for (String user : userList) {
+      String recipientUsername = user.split("@")[0];
+      if (!recipientUsername.equals(senderUsername)) {
+        sendUDPMessage(senderUsername, recipientUsername, message);
+      }
+    }
+  }
+
   private static void sendUDPMessage(String senderUsername, String recipientUsername, String message) {
     try (DatagramSocket socket = new DatagramSocket()) {
       // Find the recipient entry in the user list and extract address and port
@@ -240,14 +246,8 @@ public class InstantMessenger {
         // Create a UDP packet and send it
         try {
           DatagramPacket packet = new DatagramPacket(data, data.length, address, recipientPort);
-          System.out.println("Sending message to ip address: " + address);
-          System.out.println("Sending message to port: " + recipientPort);
           socket.send(packet);
           System.out.println("Message sent to " + recipientUsername);
-          System.out.println("Sent packet data:\n" + Arrays.toString(packet.getData()));
-          System.out.println("Sent packet port:\n" + packet.getPort());
-          System.out.println("Sent packet address:\n" + packet.getAddress());
-          System.out.println("Sent packet socket address:\n" + packet.getSocketAddress());
         } catch(IllegalArgumentException e) {
           System.err.println("Illegal Argument: " + e.getMessage());
         }
