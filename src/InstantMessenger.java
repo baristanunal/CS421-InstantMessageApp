@@ -154,7 +154,8 @@ public class InstantMessenger {
          BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()))) {
 
       String request = "GET /userlist.txt HTTP/1.1\r\n" +
-        "Host: " + serverURL + "\r\n\r\n";
+        "Host: " + serverURL + "\r\n" +
+        "Connection: close\r\n\r\n";
 
       out.write(request.getBytes());
       out.flush();
@@ -170,9 +171,11 @@ public class InstantMessenger {
             break;
           }
         }
+
         while ((line = in.readLine()) != null) {  // process the user list
           userList.add(line);
         }
+
       } else {
         System.out.println("User list retrieval failed with response: " + response + "\n");
       }
